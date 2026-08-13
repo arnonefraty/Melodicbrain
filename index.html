@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vagal Stimulation & Active Listening Protocol</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent-green: #10b981;
+            --accent-blue: #3b82f6;
+            --accent-purple: #8b5cf6;
+            --accent-red: #ef4444;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 650px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .unlock-banner {
+            background: linear-gradient(135deg, #059669, #10b981);
+            color: white;
+            padding: 16px;
+            border-radius: 12px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.1rem;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+            transition: transform 0.2s, background 0.2s;
+            border: none;
+            width: 100%;
+        }
+
+        .unlock-banner:hover {
+            transform: translateY(-2px);
+            background: linear-gradient(135deg, #10b981, #34d399);
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .status-off { background: #ef444422; color: #f87171; border: 1px solid #ef4444; }
+        .status-on { background: #10b98122; color: #34d399; border: 1px solid #10b981; }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid #334155;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        .btn {
+            background: #334155;
+            color: var(--text-main);
+            border: none;
+            padding: 12px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn:hover { background: #475569; }
+        .btn-primary { background: var(--accent-blue); }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-stop { background: var(--accent-red); }
+        .btn-stop:hover { background: #dc2626; }
+
+        .visualizer-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 280px;
+            position: relative;
+        }
+
+        .breath-circle {
+            width: 140px;
+            height: 140px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(59,130,246,0.4) 0%, rgba(139,92,246,0.1) 70%);
+            border: 3px solid var(--accent-blue);
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.1s linear, border-color 0.3s;
+        }
+
+        .breath-text {
+            font-size: 1.1rem;
+            font-weight: bold;
+            text-align: center;
+            margin-top: 15px;
+        }
+
+        .hud-box {
+            background: #0f172a;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 15px;
+            font-size: 0.9rem;
+            border-right: 3px solid var(--accent-purple);
+        }
+
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 10px;
+        }
+
+        input[type="range"], input[type="file"] {
+            width: 100%;
+            accent-color: var(--accent-blue);
+        }
+
+        label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <!-- Audio Unlock Banner -->
+    <button class="unlock-banner" id="unlockBtn" onclick="unlockAudio()">
+        🔊 לחץ כאן להפעלת שמע באפליקציה (Audio Unlock)
+    </button>
+
+    <!-- Status Bar -->
+    <div class="card" style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            סטטוס אודיו: <span id="statusBadge" class="status-badge status-off">לא פעיל</span>
+        </div>
+        <button class="btn" onclick="playTestBeep()">🔔 צפצוף בדיקה</button>
+    </div>
+
+    <!-- Breathing & HUD Visualizer -->
+    <div class="card visualizer-card">
+        <div class="breath-circle" id="breathCircle"></div>
+        <div class="breath-text" id="breathInstruction">לחץ "הפעל סשן" להתחלה</div>
+        
+        <div class="hud-box" style="width: 100%;">
+            <div id="hudBar">תיבה: -</div>
+            <div id="hudHarmony" style="color: var(--text-muted);">ניתוח הרמוני: ממתין לתחילת סשן</div>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="card">
+        <h3 style="margin-bottom: 10px;">בקרת סשן וגירוי</h3>
+        
+        <div class="controls-grid">
+            <button class="btn btn-primary" id="startBtn" onclick="toggleSession()">▶ הפעל סשן</button>
+            <button class="btn" id="filterBtn" onclick="toggleFilter()">פילטר פולי-וואגאלי: פעיל</button>
+        </div>
+
+        <div class="slider-group">
+            <label>עוצמת Binaural Beats (8Hz Alpha): <span id="binauralVal">20%</span></label>
+            <input type="range" id="binauralVol" min="0" max="1" step="0.05" value="0.2" oninput="updateBinauralVol(this.value)">
+        </div>
+
+        <div style="margin-top: 15px;">
+            <label>טעינת קובץ שמע אישי (MP3 / WAV):</label>
+            <input type="file" id="fileInput" accept="audio/*" onchange="handleFileUpload(event)">
+        </div>
+    </div>
+
+</div>
+
+<script>
+    let audioCtx = null;
+    let isPlaying = false;
+    let filterEnabled = true;
+
+    // Web Audio Nodes
+    let masterGain = null;
+    let filterLow = null;
+    let filterHigh = null;
+    let oscL = null, oscR = null;
+    let binauralGain = null;
+    let customSource = null;
+    let currentSynthOsc = null;
+
+    // Timers
+    let cycleTimer = null;
+    let synthTimeout = null;
+    let breathStartTime = 0;
+    let barCount = 1;
+    let userTargetBinauralVol = 0.2;
+
+    function initAudioContext() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 1.0;
+
+            filterLow = audioCtx.createBiquadFilter();
+            filterLow.type = 'highpass';
+            filterLow.frequency.value = 300;
+
+            filterHigh = audioCtx.createBiquadFilter();
+            filterHigh.type = 'lowpass';
+            filterHigh.frequency.value = 3500;
+
+            filterLow.connect(filterHigh);
+            filterHigh.connect(masterGain);
+            masterGain.connect(audioCtx.destination);
+
+            setupBinauralBeats();
+        }
+
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+        updateStatusBadge();
+    }
+
+    function unlockAudio() {
+        initAudioContext();
+        playTestBeep();
+        document.getElementById('unlockBtn').style.background = '#059669';
+        document.getElementById('unlockBtn').innerText = '✓ השמע פעיל ומחובר';
+    }
+
+    function updateStatusBadge() {
+        const badge = document.getElementById('statusBadge');
+        if (audioCtx && audioCtx.state === 'running') {
+            badge.innerText = 'פעיל';
+            badge.className = 'status-badge status-on';
+        } else {
+            badge.innerText = 'לא פעיל';
+            badge.className = 'status-badge status-off';
+        }
+    }
+
+    function playTestBeep() {
+        initAudioContext();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.frequency.value = 440;
+        gain.gain.value = 0.15;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.3);
+    }
+
+    function setupBinauralBeats() {
+        oscL = audioCtx.createOscillator();
+        oscR = audioCtx.createOscillator();
+        oscL.frequency.value = 200;
+        oscR.frequency.value = 208;
+
+        const merger = audioCtx.createChannelMerger(2);
+        binauralGain = audioCtx.createGain();
+        binauralGain.gain.value = 0; // Starts silent until session runs
+
+        oscL.connect(merger, 0, 0);
+        oscR.connect(merger, 0, 1);
+
+        merger.connect(binauralGain);
+        binauralGain.connect(audioCtx.destination);
+
+        oscL.start();
+        oscR.start();
+    }
+
+    function updateBinauralVol(val) {
+        userTargetBinauralVol = parseFloat(val);
+        document.getElementById('binauralVal').innerText = Math.round(val * 100) + '%';
+        if (isPlaying && binauralGain) {
+            binauralGain.gain.setValueAtTime(userTargetBinauralVol, audioCtx.currentTime);
+        }
+    }
+
+    function toggleFilter() {
+        filterEnabled = !filterEnabled;
+        const btn = document.getElementById('filterBtn');
+        if (filterEnabled) {
+            btn.innerText = 'פילטר פולי-וואגאלי: פעיל';
+            btn.style.background = '#334155';
+        } else {
+            btn.innerText = 'פילטר פולי-וואגאלי: כבוי (מעקף)';
+            btn.style.background = '#991b1b';
+        }
+    }
+
+    function toggleSession() {
+        initAudioContext();
+        isPlaying = !isPlaying;
+        const startBtn = document.getElementById('startBtn');
+
+        if (isPlaying) {
+            startBtn.innerText = '⏹ עצור סשן';
+            startBtn.className = 'btn btn-stop';
+            
+            // Turn on Binaural Beats
+            if (binauralGain) {
+                binauralGain.gain.setValueAtTime(userTargetBinauralVol, audioCtx.currentTime);
+            }
+
+            breathStartTime = Date.now();
+            runBreathingCycle();
+            playBachChordProgression();
+        } else {
+            stopAllAudio();
+        }
+    }
+
+    function stopAllAudio() {
+        isPlaying = false;
+        const startBtn = document.getElementById('startBtn');
+        startBtn.innerText = '▶ הפעל סשן';
+        startBtn.className = 'btn btn-primary';
+
+        // 1. Mute Binaural Beats immediately
+        if (binauralGain) {
+            binauralGain.gain.setValueAtTime(0, audioCtx.currentTime);
+        }
+
+        // 2. Stop running Synth Sound & clear timers
+        if (currentSynthOsc) {
+            try { currentSynthOsc.stop(); } catch(e) {}
+            currentSynthOsc = null;
+        }
+        if (synthTimeout) {
+            clearTimeout(synthTimeout);
+            synthTimeout = null;
+        }
+
+        // 3. Stop custom audio file if playing
+        if (customSource) {
+            try { customSource.stop(); } catch(e) {}
+            customSource = null;
+        }
+
+        // 4. Cancel Breathing animation
+        if (cycleTimer) {
+            cancelAnimationFrame(cycleTimer);
+        }
+
+        // Reset UI Visuals
+        const circle = document.getElementById('breathCircle');
+        circle.style.transform = 'scale(1)';
+        circle.style.borderColor = 'var(--accent-blue)';
+        document.getElementById('breathInstruction').innerText = 'הסשן הופסק לחלוטין';
+        document.getElementById('hudBar').innerText = 'תיבה: -';
+        document.getElementById('hudHarmony').innerText = 'מוכן להתחלה חדשה';
+    }
+
+    function runBreathingCycle() {
+        if (!isPlaying) return;
+
+        const elapsed = (Date.now() - breathStartTime) % 10000;
+        const circle = document.getElementById('breathCircle');
+        const instruction = document.getElementById('breathInstruction');
+
+        if (elapsed < 4000) {
+            const scale = 1 + (elapsed / 4000) * 0.6;
+            circle.style.transform = `scale(${scale})`;
+            circle.style.borderColor = '#3b82f6';
+            instruction.innerText = '🫁 שואפים אוויר דרך האף (4 שניות)';
+        } else {
+            const exhaleElapsed = elapsed - 4000;
+            const scale = 1.6 - (exhaleElapsed / 6000) * 0.6;
+            circle.style.transform = `scale(${scale})`;
+            circle.style.borderColor = '#8b5cf6';
+            instruction.innerText = '🔊 נושפים לאט וממהמים בקול נמוך "Mmm" (6 שניות)';
+        }
+
+        const newBar = Math.floor((Date.now() - breathStartTime) / 10000) + 1;
+        if (newBar !== barCount) {
+            barCount = newBar;
+            document.getElementById('hudBar').innerText = `תיבה מוזיקלית: ${barCount}`;
+            updateHarmonicHUD(barCount);
+        }
+
+        cycleTimer = requestAnimationFrame(runBreathingCycle);
+    }
+
+    function updateHarmonicHUD(bar) {
+        const hud = document.getElementById('hudHarmony');
+        const harmonies = [
+            'תיבה 1: C Major | קו בס יורד (Walking Bass C-B) -> השהיה הרמונית',
+            'תיבה 2: A Minor | דיסוננס 7-6 -> פתרון נינוח בנשיפה',
+            'תיבה 3: F Major | התרחבות תמטית -> סנכרון נשימה עמוק',
+            'תיבה 4: G7 Dominant | מתיחות הרמונית לקראת פתרון סופי'
+        ];
+        hud.innerText = harmonies[(bar - 1) % harmonies.length];
+    }
+
+    function playBachChordProgression() {
+        if (!isPlaying) return;
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        currentSynthOsc = osc;
+
+        osc.type = 'triangle';
+        osc.frequency.value = 130.81; // Note C3
+
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(0.15, now + 0.5);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 9.5);
+
+        if (filterEnabled) {
+            osc.connect(gain);
+            gain.connect(filterLow);
+        } else {
+            osc.connect(gain);
+            gain.connect(masterGain);
+        }
+
+        osc.start(now);
+        osc.stop(now + 9.9);
+
+        synthTimeout = setTimeout(() => {
+            if (isPlaying) playBachChordProgression();
+        }, 10000);
+    }
+
+    function handleFileUpload(e) {
+        initAudioContext();
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            audioCtx.decodeAudioData(evt.target.result, function(buffer) {
+                if (customSource) {
+                    try { customSource.stop(); } catch(err) {}
+                }
+                customSource = audioCtx.createBufferSource();
+                customSource.buffer = buffer;
+                customSource.loop = true;
+
+                if (filterEnabled) {
+                    customSource.connect(filterLow);
+                } else {
+                    customSource.connect(masterGain);
+                }
+
+                customSource.start(0);
+                if (!isPlaying) toggleSession();
+            });
+        };
+        reader.readAsArrayBuffer(file);
+    }
+</script>
+
+</body>
+</html>
